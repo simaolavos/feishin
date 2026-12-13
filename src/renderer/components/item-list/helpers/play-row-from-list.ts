@@ -1,4 +1,5 @@
 import { ItemListStateActions } from '/@/renderer/components/item-list/helpers/item-list-state';
+import { usePlayerStoreBase } from '/@/renderer/store';
 import {
     Album,
     AlbumArtist,
@@ -7,7 +8,7 @@ import {
     Playlist,
     Song,
 } from '/@/shared/types/domain-types';
-import { Play } from '/@/shared/types/types';
+import { Play, PlayerRepeat } from '/@/shared/types/types';
 
 type PlayableArtistItem = AlbumArtist | Artist;
 
@@ -45,7 +46,10 @@ export const playSongFromItemListControl = ({
     player: PlayerQueueByDataActions;
 }) => {
     const playType = (meta?.playType as Play) || Play.NOW;
-    const singleSongOnly = meta?.singleSongOnly === true;
+    // With repeat on, queue only the clicked song so the loop stays on it instead of the whole list
+    const singleSongOnly =
+        meta?.singleSongOnly === true ||
+        usePlayerStoreBase.getState().player.repeat !== PlayerRepeat.NONE;
 
     if (singleSongOnly) {
         player.addToQueueByData([item], playType, item.id);
