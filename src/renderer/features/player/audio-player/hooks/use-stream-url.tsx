@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { api } from '/@/renderer/api';
-import { TranscodingConfig } from '/@/renderer/store';
+import { TranscodingConfig, useAuthStore } from '/@/renderer/store';
 import { QueueSong } from '/@/shared/types/domain-types';
 
 export function useSongUrl(
@@ -15,8 +15,13 @@ export function useSongUrl(
         song?._serverId && current && prior.current[0] === song._uniqueId && prior.current[1],
     );
 
+    // Songs restored from a logged-out server would yield a URL with no credentials and fail to play
+    const serverHasCredential = useAuthStore((state) =>
+        Boolean(song?._serverId && state.serverList[song._serverId]?.credential),
+    );
+
     const { data: queryStreamUrl } = useQuery({
-        enabled: Boolean(song?._serverId) && !shouldReusePrior,
+        enabled: serverHasCredential && !shouldReusePrior,
         queryFn: () =>
             api.controller.getStreamUrl({
                 apiClientProps: { serverId: song!._serverId },
