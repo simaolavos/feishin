@@ -340,7 +340,7 @@ const MAX_RETRIES = 5;
 
 const waitForResult = async (count = 0): Promise<void> => {
     return new Promise((resolve) => {
-        if (count === MAX_RETRIES || !shouldDelay) resolve();
+        if (count === MAX_RETRIES || !shouldDelay) return resolve();
 
         setTimeout(() => {
             waitForResult(count + 1)
@@ -390,7 +390,11 @@ axiosClient.interceptors.response.use(
 
                             // Hopefully the delay was sufficient for authentication.
                             // Otherwise, it will require manual intervention
-                            if (authSuccess) {
+                            // Retry with the token the other request just obtained, not the expired one
+                            const freshToken =
+                                useAuthStore.getState().serverList[currentServer.id]?.ndCredential;
+                            if (authSuccess && freshToken) {
+                                error.config.headers['x-nd-authorization'] = `Bearer ${freshToken}`;
                                 return axiosClient.request(error.config);
                             }
 
@@ -487,17 +491,26 @@ export const ndApiClient = (args: {
 
             const { params, path: api } = parsePath(path);
 
+            // Wait for any in-flight reauth before reading the token, so we don't send a stale one
+            if (shouldDelay) await waitForResult();
+
             if (server) {
                 const serverUrl = getServerUrl(server, forceRemoteUrl);
                 baseUrl = serverUrl ? `${serverUrl}/api` : undefined;
-                token = server?.ndCredential;
+                token =
+                    useAuthStore.getState().serverList[server.id]?.ndCredential ??
+                    server.ndCredential;
+
+                // A logged-out server (e.g. songs left in the queue from an old server entry) must not
+                // reach the 401 interceptor, which would log out the current server instead.
+                if (!token) {
+                    throw new Error('Not authenticated');
+                }
             } else {
                 baseUrl = url;
             }
 
             try {
-                if (shouldDelay) await waitForResult();
-
                 const result = await axiosClient.request({
                     data: body,
                     headers: {
