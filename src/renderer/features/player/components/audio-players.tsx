@@ -81,8 +81,10 @@ export function getDefaultTranscodingProfiles() {
     return isSafari() ? SAFARI_TRANSCODING_PROFILES : DEFAULT_TRANSCODING_PROFILES;
 }
 
+// Detect on first use: queue restore asks for stream URLs before any mount effect would run,
+// and an empty list makes the server transcode those songs.
 export function getDirectPlayProfiles() {
-    return DIRECT_PLAY_PROFILES;
+    return DIRECT_PLAY_PROFILES.length ? DIRECT_PLAY_PROFILES : detectBrowserProfile();
 }
 
 // Shamelessly taken from NavidromeUI
@@ -119,9 +121,6 @@ export const AudioPlayers = () => {
         webAudio,
     } = usePlaybackSettings();
     const { setWebAudio, webAudio: audioContext } = useWebAudio();
-    useEffect(() => {
-        detectBrowserProfile();
-    }, []);
     return (
         <>
             <SleepTimerHook />
